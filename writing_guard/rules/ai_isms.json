@@ -284,12 +284,20 @@
       "explanation": "Uso excessivo/abstrato por IA (calque de to couple). Em contextos formais prefira ligar, articular, associar ou integrar."
     },
     "acoplado": {
-      "suggestion": "ligado, articulado, associado, integrado",
-      "explanation": "Particípio de acoplar."
+      "suggestion": "ligado, interligado, articulado, associado, integrado, combinado",
+      "explanation": "Particípio/adjetivo de acoplar (uso excessivo por IA / calque do inglês 'coupled'). Em pt-PT formal e corrente prefira 'ligado', 'interligado', 'articulado', 'associado' ou 'integrado'."
     },
     "acoplada": {
-      "suggestion": "ligada, articulada, associada, integrada",
-      "explanation": "Particípio feminino de acoplar."
+      "suggestion": "ligada, interligada, articulada, associada, integrada, combinada",
+      "explanation": "Feminino de acoplado (uso excessivo por IA / calque do inglês 'coupled'). Em pt-PT formal e corrente prefira 'ligada', 'interligada', 'articulada', 'associada' ou 'integrada'."
+    },
+    "acoplados": {
+      "suggestion": "ligados, interligados, articulados, associados, integrados, combinados",
+      "explanation": "Plural masculino de acoplado (uso excessivo por IA / calque do inglês 'coupled'). Em pt-PT formal e corrente prefira 'ligados', 'interligados', 'articulados', 'associados' ou 'integrados'."
+    },
+    "acopladas": {
+      "suggestion": "ligadas, interligadas, articuladas, associadas, integradas, combinadas",
+      "explanation": "Plural feminino de acoplado (uso excessivo por IA / calque do inglês 'coupled'). Em pt-PT formal e corrente prefira 'ligadas', 'interligadas', 'articuladas', 'associadas' ou 'integradas'."
     },
     "acoplando": {
       "suggestion": "a ligar, ao articular, a associar, para integrar",
