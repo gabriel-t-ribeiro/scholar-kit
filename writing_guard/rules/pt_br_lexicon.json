@@ -525,6 +525,16 @@
       "suggestion": "energias térmicas fornecidas, calores introduzidos",
       "context": "engenharia mecânica / soldadura / processos térmicos",
       "explanation": "Plural de aporte térmico. Em pt-PT técnico prefira 'energias térmicas fornecidas' ou 'calores introduzidos'."
+    },
+    "segurança ocupacional": {
+      "suggestion": "segurança no trabalho, segurança e saúde no trabalho",
+      "context": "trabalho / indústria / prevenção",
+      "explanation": "Em pt-PT usa-se habitualmente 'segurança no trabalho' (ou 'segurança e saúde no trabalho'); 'segurança ocupacional' é um decalque frequente do inglês ('occupational safety') e comum em pt-BR."
+    },
+    "seguranças ocupacionais": {
+      "suggestion": "condições de segurança no trabalho, medidas de segurança no trabalho",
+      "context": "trabalho / indústria / prevenção",
+      "explanation": "Plural de segurança ocupacional. Em pt-PT prefira 'condições de segurança no trabalho' ou 'medidas de segurança no trabalho'."
     }
   },
   "consonant_rules": {
