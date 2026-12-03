@@ -930,6 +930,38 @@
     "amaciamentos": {
       "suggestion": "degradações, reduções, perdas",
       "explanation": "Plural de amaciamento (calque literal do inglês 'softening'). Em pt-PT técnico e formal, especialmente no contexto da rigidez de materiais ou dano contínuo, prefira 'degradações', 'reduções' ou 'perdas'."
+    },
+    "operar": {
+      "suggestion": "funcionar, trabalhar, atuar, manobrar, acionar, executar",
+      "explanation": "Uso excessivo ou decalque do inglês 'to operate' (ex.: 'o sistema opera a 50 Hz', 'operar a máquina'). Em pt-PT formal e técnico prefira 'funcionar' ou 'trabalhar' (para sistemas e equipamentos), 'atuar' (para mecanismos ou controlo), ou 'manobrar', 'acionar' ou 'utilizar' (no sentido transitivo)."
+    },
+    "opera": {
+      "suggestion": "funciona, trabalha, atua, executa",
+      "explanation": "3.ª pessoa do singular de operar (calque do inglês 'operates'). Em pt-PT formal e técnico prefira 'funciona', 'trabalha' ou 'atua'."
+    },
+    "operam": {
+      "suggestion": "funcionam, trabalham, atuam, executam",
+      "explanation": "3.ª pessoa do plural de operar (calque do inglês 'operate'). Em pt-PT formal e técnico prefira 'funcionam', 'trabalham' ou 'atuam'."
+    },
+    "operando": {
+      "suggestion": "a funcionar, a trabalhar, a atuar, em funcionamento",
+      "explanation": "Gerúndio de operar (duplo decalque do inglês 'operating'). Em pt-PT formal e técnico prefira 'a funcionar', 'a trabalhar', 'em funcionamento' ou 'a atuar'."
+    },
+    "operado": {
+      "suggestion": "acionado, manobrado, comandado, executado, utilizado",
+      "explanation": "Particípio/adjetivo de operar (calque do inglês 'operated', ex.: 'sistema operado manualmente'). Em pt-PT formal e técnico prefira 'acionado', 'manobrado', 'comandado' ou 'utilizado'."
+    },
+    "operada": {
+      "suggestion": "acionada, manobrada, comandada, executada, utilizada",
+      "explanation": "Feminino de operado (calque do inglês 'operated'). Em pt-PT formal e técnico prefira 'acionada', 'manobrada', 'comandada' ou 'utilizada'."
+    },
+    "operados": {
+      "suggestion": "acionados, manobrados, comandados, executados, utilizados",
+      "explanation": "Plural masculino de operado (calque do inglês 'operated'). Em pt-PT formal e técnico prefira 'acionados', 'manobrados', 'comandados' ou 'utilizados'."
+    },
+    "operadas": {
+      "suggestion": "acionadas, manobradas, comandadas, executadas, utilizadas",
+      "explanation": "Plural feminino de operado (calque do inglês 'operated'). Em pt-PT formal e técnico prefira 'acionadas', 'manobradas', 'comandadas' ou 'utilizadas'."
     }
   }
 }
