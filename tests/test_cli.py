@@ -8,7 +8,7 @@ import sys
 from pathlib import Path
 
 from writing_guard import pt_guard
-from writing_guard.cli import main, scholar_kit_main
+from writing_guard.cli import build_check_parser, main, scholar_kit_main
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -21,6 +21,17 @@ def test_cli_json_en_markdown_fixture(capsys):
     data = json.loads(out)
     assert data["lang"] == "en"
     assert data["readability"]["overall"]["words"] > 50
+    assert "ari" in data["readability"]["overall"]
+    assert "coleman_liau" in data["readability"]["overall"]
+    assert "complex_words" in data["readability"]["overall"]
+    assert data["stylometry"] is not None
+    assert data["stylometry"]["language"] == "en"
+    assert "sentence_length_cv" in data["stylometry"]["overall"]
+    assert "shannon_entropy" in data["stylometry"]["overall"]
+    assert data["cohesion"] is not None
+    assert data["cohesion"]["language"] == "en"
+    assert "adjacent_overlap_rate" in data["cohesion"]["overall"]
+    assert "connectives_per_100_words" in data["cohesion"]["overall"]
     assert len(data["readability"]["sections"]) >= 3
     rule_ids = {f["rule_id"] for f in data["findings"]}
     assert "LONG_SENTENCE" in rule_ids
@@ -80,6 +91,11 @@ def test_cli_docx_and_markdown_output(capsys, tmp_path):
     content = out_md.read_text(encoding="utf-8")
     assert "# Writing Guard Report" in content
     assert "## Readability (ADPE Slide 18 & 19)" in content
+    assert "Complex Words (>=3 syl)" in content
+    assert "Automated Readability Index (ARI)" in content
+    assert "Coleman-Liau Index" in content
+    assert "## Stylometry & Rhythm" in content
+    assert "## Referential Cohesion" in content
     assert "## Findings" in content
 
 
@@ -96,6 +112,8 @@ def test_cli_no_sections_and_top_sentences(capsys):
     assert rc == 0
     data = json.loads(capsys.readouterr().out)
     assert data["readability"]["sections"] == []
+    assert data["stylometry"]["sections"] == []
+    assert data["cohesion"]["sections"] == []
     assert len(data["readability"]["hardest_sentences"]) <= 1
 
 
@@ -109,13 +127,74 @@ def test_cli_modes_and_strict_impersonal(capsys, tmp_path):
     assert rc_style == 0
     data = json.loads(capsys.readouterr().out)
     assert data["readability"] is None
+    assert data["stylometry"] is None
+    assert data["cohesion"] is None
     assert any(f["rule_id"] == "FIRST_PERSON_CHECK" for f in data["findings"])
 
     rc_read = main([str(sample), "--lang", "en", "--mode", "readability", "--json"])
     assert rc_read == 0
     data_read = json.loads(capsys.readouterr().out)
     assert data_read["readability"] is not None
+    assert data_read["stylometry"] is not None
+    assert data_read["cohesion"] is not None
     assert data_read["findings"] == []
+
+
+def test_cli_mode_choices_preserved():
+    parser = build_check_parser()
+    mode_action = next(a for a in parser._actions if a.dest == "mode")
+    assert tuple(mode_action.choices) == ("all", "readability", "style", "spelling")
+
+
+def test_cli_terminal_and_markdown_extended_metrics_and_mode_isolation(capsys):
+    # Terminal output in readability mode for EN includes extended metrics, hints, stylometry, cohesion
+    rc_en = main([str(FIXTURES / "sample_en.md"), "--lang", "en", "--mode", "readability"])
+    assert rc_en == 0
+    term_en = capsys.readouterr().out
+    assert "ARI:" in term_en
+    assert "Coleman-Liau:" in term_en
+    assert "Complex Words (>=3 syl):" in term_en
+    assert "-> Target ASL:" in term_en
+    assert "Stylometry & Rhythm" in term_en
+    assert "Sentence Length CV:" in term_en
+    assert "Referential Cohesion" in term_en
+    assert "Adjacent Overlap:" in term_en
+
+    # Terminal output for PT shows >=4 syl complex word threshold
+    rc_pt = main([str(FIXTURES / "sample_pt.md"), "--lang", "pt", "--mode", "all"])
+    assert rc_pt == 0
+    term_pt = capsys.readouterr().out
+    assert "Complex Words (>=4 syl):" in term_pt
+    assert "Stylometry & Rhythm" in term_pt
+    assert "Referential Cohesion" in term_pt
+
+    # Markdown output in readability mode includes extended metrics, stylometry, cohesion
+    rc_md = main([str(FIXTURES / "sample_pt.md"), "--lang", "pt", "--mode", "readability", "--markdown"])
+    assert rc_md == 0
+    md_pt = capsys.readouterr().out
+    assert "Complex Words (>=4 syl)" in md_pt
+    assert "Automated Readability Index (ARI)" in md_pt
+    assert "Coleman-Liau Index" in md_pt
+    assert "## Stylometry & Rhythm" in md_pt
+    assert "## Referential Cohesion" in md_pt
+
+    # Style and spelling modes omit stylometry and cohesion across terminal, markdown, and JSON
+    for mode in ("style", "spelling"):
+        assert main([str(FIXTURES / "sample_pt.md"), "--lang", "pt", "--mode", mode]) == 0
+        term_out = capsys.readouterr().out
+        assert "Stylometry & Rhythm" not in term_out
+        assert "Referential Cohesion" not in term_out
+
+        assert main([str(FIXTURES / "sample_pt.md"), "--lang", "pt", "--mode", mode, "--markdown"]) == 0
+        md_out = capsys.readouterr().out
+        assert "## Stylometry & Rhythm" not in md_out
+        assert "## Referential Cohesion" not in md_out
+
+        assert main([str(FIXTURES / "sample_pt.md"), "--lang", "pt", "--mode", mode, "--json"]) == 0
+        json_out = json.loads(capsys.readouterr().out)
+        assert json_out["readability"] is None
+        assert json_out["stylometry"] is None
+        assert json_out["cohesion"] is None
 
 
 def test_cli_threshold_exit_codes(capsys, tmp_path):

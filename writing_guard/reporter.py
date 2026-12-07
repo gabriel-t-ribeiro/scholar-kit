@@ -6,7 +6,16 @@ import json
 from dataclasses import asdict
 from typing import Any
 
-from .models import Finding, ParsedDocument, ReadabilityReport
+from .models import (
+    CohesionReport,
+    CohesionStats,
+    Finding,
+    ParsedDocument,
+    ReadabilityReport,
+    ReadabilityStats,
+    StylometryReport,
+    StylometryStats,
+)
 
 _SEVERITY_ORDER = {"CRITICAL": 0, "HIGH": 1, "MEDIUM": 2, "LOW": 3}
 
@@ -38,6 +47,19 @@ def _truncate(text: str, limit: int = 120) -> str:
     return clean[: limit - 3] + "..."
 
 
+def _serialize_report(report: Any | None, *, show_sections: bool) -> dict[str, Any] | None:
+    if report is None:
+        return None
+    data = asdict(report)
+    if not show_sections and "sections" in data:
+        data["sections"] = []
+    return data
+
+
+def _complex_threshold_label(lang: str) -> str:
+    return ">=4 syl" if lang == "pt" else ">=3 syl"
+
+
 def build_report_payload(
     *,
     target: str,
@@ -46,6 +68,8 @@ def build_report_payload(
     docs: list[ParsedDocument],
     readability: ReadabilityReport | None,
     findings: list[Finding],
+    stylometry: StylometryReport | None = None,
+    cohesion: CohesionReport | None = None,
     show_sections: bool = True,
     gate_failures: list[str] | None = None,
 ) -> dict[str, Any]:
@@ -56,11 +80,9 @@ def build_report_payload(
             if f not in all_files:
                 all_files.append(f)
 
-    readability_dict: dict[str, Any] | None = None
-    if readability is not None:
-        readability_dict = asdict(readability)
-        if not show_sections:
-            readability_dict["sections"] = []
+    readability_dict = _serialize_report(readability, show_sections=show_sections)
+    stylometry_dict = _serialize_report(stylometry, show_sections=show_sections)
+    cohesion_dict = _serialize_report(cohesion, show_sections=show_sections)
 
     ordered_findings = _sorted_findings(findings)
     counts = _severity_counts(ordered_findings)
@@ -71,6 +93,8 @@ def build_report_payload(
         "mode": mode,
         "files": all_files,
         "readability": readability_dict,
+        "stylometry": stylometry_dict,
+        "cohesion": cohesion_dict,
         "findings": [asdict(f) for f in ordered_findings],
         "summary": {
             "total_findings": len(ordered_findings),
@@ -89,6 +113,8 @@ def format_json_report(
     docs: list[ParsedDocument],
     readability: ReadabilityReport | None,
     findings: list[Finding],
+    stylometry: StylometryReport | None = None,
+    cohesion: CohesionReport | None = None,
     show_sections: bool = True,
     gate_failures: list[str] | None = None,
 ) -> str:
@@ -100,10 +126,79 @@ def format_json_report(
         docs=docs,
         readability=readability,
         findings=findings,
+        stylometry=stylometry,
+        cohesion=cohesion,
         show_sections=show_sections,
         gate_failures=gate_failures,
     )
     return json.dumps(payload, indent=2, ensure_ascii=False)
+
+
+def _readability_hints(ov: ReadabilityStats) -> list[str]:
+    """Return concise reference-range hints for ASL, FRE, and FKGL."""
+    asl_note = "OK" if ov.avg_words_per_sentence <= 30.0 else "high (split long sentences)"
+    if 25.0 <= ov.flesch_reading_ease <= 45.0:
+        fre_note = "in engineering range"
+    elif ov.flesch_reading_ease < 25.0:
+        fre_note = "very dense"
+    else:
+        fre_note = "easier than typical engineering prose"
+
+    if 12.0 <= ov.flesch_kincaid_grade <= 15.0:
+        fkgl_note = "in MSc/paper range"
+    elif ov.flesch_kincaid_grade > 15.0:
+        fkgl_note = "high (long sentences)"
+    else:
+        fkgl_note = "below typical MSc/paper range"
+
+    return [
+        f"    -> Target ASL: <= 30.0 words/sent (flags > 35.0) [{asl_note}]",
+        f"    -> Scale FRE: 0-100 (higher = easier; engineering target: 25-45, < 30 feels dense) [{fre_note}]",
+        f"    -> Target FKGL: 12-15 US grade (MSc/paper sweet spot; 16+ = overly long sentences) [{fkgl_note}]",
+    ]
+
+
+def _stylometry_hints(st: StylometryStats) -> list[str]:
+    """Return concise reference-range hints for sentence-length CV and lexical density."""
+    if st.sentence_length_cv < 0.25:
+        cv_note = "uniform (monotonous rhythm)"
+    elif st.sentence_length_cv <= 0.65:
+        cv_note = "natural variation"
+    else:
+        cv_note = "high variance"
+
+    if st.lexical_density < 0.55:
+        ld_note = "low (conversational/padded)"
+    elif st.lexical_density <= 0.75:
+        ld_note = "balanced academic"
+    else:
+        ld_note = "dense technical"
+
+    return [
+        f"    -> Sentence Length CV: 0.25-0.65 typical (< 0.25 feels uniform) [{cv_note}]",
+        f"    -> Lexical Density: 55-75% balanced academic (> 75% dense technical) [{ld_note}]",
+    ]
+
+
+def _cohesion_hints(co: CohesionStats) -> list[str]:
+    """Return concise reference-range hints for adjacent overlap and initial connectives."""
+    if co.adjacent_overlap_rate < 0.30:
+        ov_note = "low (abrupt topic shifts)"
+    elif co.adjacent_overlap_rate <= 0.75:
+        ov_note = "good continuity"
+    else:
+        ov_note = "very tight / repetitive"
+
+    conn_note = (
+        "heavy transition scaffolding"
+        if co.connective_sentence_pct > 25.0
+        else "OK"
+    )
+
+    return [
+        f"    -> Adjacent Overlap: 30-75% typical (< 30% = abrupt shifts) [{ov_note}]",
+        f"    -> Initial Connectives: <= 25% of sentences [{conn_note}]",
+    ]
 
 
 def format_terminal_report(
@@ -114,6 +209,8 @@ def format_terminal_report(
     docs: list[ParsedDocument],
     readability: ReadabilityReport | None,
     findings: list[Finding],
+    stylometry: StylometryReport | None = None,
+    cohesion: CohesionReport | None = None,
     show_sections: bool = True,
     gate_failures: list[str] | None = None,
 ) -> str:
@@ -148,6 +245,13 @@ def format_terminal_report(
             f"  Flesch Reading Ease: {ov.flesch_reading_ease:.1f} ({ov.band_label} — {ov.band_note})"
         )
         lines.append(f"  Flesch-Kincaid Grade: {ov.flesch_kincaid_grade:.1f}")
+        complex_thresh = _complex_threshold_label(readability.lang)
+        complex_pct = (ov.complex_words / ov.words * 100.0) if ov.words > 0 else 0.0
+        lines.append(
+            f"  ARI: {ov.ari:.1f}  |  Coleman-Liau: {ov.coleman_liau:.1f}  |  "
+            f"Complex Words ({complex_thresh}): {ov.complex_words} ({complex_pct:.1f}%)"
+        )
+        lines.extend(_readability_hints(ov))
 
         if show_sections and readability.sections:
             lines.append("")
@@ -177,6 +281,37 @@ def format_terminal_report(
                     f"{hs.words} words | FRE {hs.reading_ease:.1f}]"
                 )
                 lines.append(f"     \"{_truncate(hs.text, 140)}\"")
+
+    if stylometry is not None:
+        st = stylometry.overall
+        lines.append("")
+        lines.append("Stylometry & Rhythm")
+        lines.append(
+            f"  Sentence Length CV: {st.sentence_length_cv:.3f}  |  "
+            f"Word Burstiness: {st.word_freq_burstiness:.3f}  |  "
+            f"TTR: {st.ttr:.3f}"
+        )
+        lines.append(
+            f"  Lexical Density: {st.lexical_density * 100:.1f}%  |  "
+            f"Shannon Entropy: {st.shannon_entropy:.2f} bits"
+        )
+        lines.extend(_stylometry_hints(st))
+
+    if cohesion is not None:
+        co = cohesion.overall
+        lines.append("")
+        lines.append("Referential Cohesion")
+        lines.append(
+            f"  Paragraphs: {co.paragraphs}  |  "
+            f"Adjacent Overlap: {co.adjacent_overlap_rate * 100:.1f}% "
+            f"({co.overlapping_pairs}/{co.adjacent_pairs} pairs)"
+        )
+        lines.append(
+            f"  Initial Connectives: {co.connective_count}  |  "
+            f"Per 100 Words: {co.connectives_per_100_words:.2f}  |  "
+            f"Sentences Starting w/ Connective: {co.connective_sentence_pct:.1f}%"
+        )
+        lines.extend(_cohesion_hints(co))
 
     if mode in ("all", "style", "spelling"):
         ordered = _sorted_findings(findings)
@@ -213,6 +348,8 @@ def format_markdown_report(
     docs: list[ParsedDocument],
     readability: ReadabilityReport | None,
     findings: list[Finding],
+    stylometry: StylometryReport | None = None,
+    cohesion: CohesionReport | None = None,
     show_sections: bool = True,
     gate_failures: list[str] | None = None,
 ) -> str:
@@ -235,6 +372,8 @@ def format_markdown_report(
 
     if readability is not None:
         ov = readability.overall
+        complex_thresh = _complex_threshold_label(readability.lang)
+        complex_pct = (ov.complex_words / ov.words * 100.0) if ov.words > 0 else 0.0
         lines.extend(
             [
                 "",
@@ -245,10 +384,13 @@ def format_markdown_report(
                 f"| Words | {ov.words} |",
                 f"| Sentences | {ov.sentences} |",
                 f"| Syllables | {ov.syllables} |",
+                f"| Complex Words ({complex_thresh}) | {ov.complex_words} ({complex_pct:.1f}%) |",
                 f"| Avg. Words / Sentence (ASL) | {ov.avg_words_per_sentence:.2f} |",
                 f"| Avg. Syllables / Word (ASW) | {ov.avg_syllables_per_word:.2f} |",
                 f"| Flesch Reading Ease (FRE) | **{ov.flesch_reading_ease:.1f}** ({ov.band_label}) |",
                 f"| Flesch-Kincaid Grade (FKGL) | **{ov.flesch_kincaid_grade:.1f}** |",
+                f"| Automated Readability Index (ARI) | {ov.ari:.1f} |",
+                f"| Coleman-Liau Index | {ov.coleman_liau:.1f} |",
                 "",
                 f"> {ov.band_note}",
             ]
@@ -280,6 +422,43 @@ def format_markdown_report(
                     f"{idx}. **`{hs.file}:{hs.loc}`** ({hs.section}, {hs.words} words, "
                     f"FRE `{hs.reading_ease:.1f}`): \"{_truncate(hs.text, 180)}\""
                 )
+
+    if stylometry is not None:
+        st = stylometry.overall
+        lines.extend(
+            [
+                "",
+                "## Stylometry & Rhythm",
+                "",
+                "| Metric | Value |",
+                "| :--- | :--- |",
+                f"| Sentence Length CV | {st.sentence_length_cv:.3f} |",
+                f"| Word-Frequency Burstiness | {st.word_freq_burstiness:.3f} |",
+                f"| Lexical Density | {st.lexical_density * 100:.1f}% |",
+                f"| Shannon Entropy | {st.shannon_entropy:.2f} bits |",
+                f"| Type-Token Ratio (TTR) | {st.ttr:.3f} |",
+            ]
+        )
+
+    if cohesion is not None:
+        co = cohesion.overall
+        lines.extend(
+            [
+                "",
+                "## Referential Cohesion",
+                "",
+                "| Metric | Value |",
+                "| :--- | :--- |",
+                f"| Paragraphs | {co.paragraphs} |",
+                (
+                    f"| Adjacent Sentence Overlap | {co.adjacent_overlap_rate * 100:.1f}% "
+                    f"({co.overlapping_pairs}/{co.adjacent_pairs} pairs) |"
+                ),
+                f"| Initial Connectives | {co.connective_count} |",
+                f"| Connectives / 100 Words | {co.connectives_per_100_words:.2f} |",
+                f"| Sentences Starting with Connective | {co.connective_sentence_pct:.1f}% |",
+            ]
+        )
 
     if mode in ("all", "style", "spelling"):
         ordered = _sorted_findings(findings)

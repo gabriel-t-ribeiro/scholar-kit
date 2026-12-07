@@ -8,13 +8,21 @@ import subprocess
 import sys
 from pathlib import Path
 
+from .cohesion import analyze_cohesion
 from .language import detect_language
-from .models import Finding, ParsedDocument, ReadabilityReport
+from .models import (
+    CohesionReport,
+    Finding,
+    ParsedDocument,
+    ReadabilityReport,
+    StylometryReport,
+)
 from .parser import parse_path
 from .pt_guard import add_to_whitelist, check_pt_document, load_whitelist
 from .readability import analyze_readability
 from .reporter import format_json_report, format_markdown_report, format_terminal_report
 from .style_adpe import check_adpe_style
+from .stylometry import analyze_stylometry
 
 
 def build_check_parser(prog: str = "writecheck") -> argparse.ArgumentParser:
@@ -180,12 +188,16 @@ def run_check_args(args: argparse.Namespace) -> int:
     whitelist = load_whitelist()
 
     readability: ReadabilityReport | None = None
+    stylometry: StylometryReport | None = None
+    cohesion: CohesionReport | None = None
     if args.mode in ("all", "readability"):
         readability = analyze_readability(
             docs,
             lang=resolved_lang,
             top_sentences=max(0, args.top_sentences),
         )
+        stylometry = analyze_stylometry(docs, lang=resolved_lang)
+        cohesion = analyze_cohesion(docs, lang=resolved_lang)
 
     findings: list[Finding] = []
     if args.mode in ("all", "style"):
@@ -216,6 +228,8 @@ def run_check_args(args: argparse.Namespace) -> int:
             docs=docs,
             readability=readability,
             findings=findings,
+            stylometry=stylometry,
+            cohesion=cohesion,
             show_sections=args.sections,
             gate_failures=gate_failures,
         )
@@ -227,6 +241,8 @@ def run_check_args(args: argparse.Namespace) -> int:
             docs=docs,
             readability=readability,
             findings=findings,
+            stylometry=stylometry,
+            cohesion=cohesion,
             show_sections=args.sections,
             gate_failures=gate_failures,
         )
@@ -238,6 +254,8 @@ def run_check_args(args: argparse.Namespace) -> int:
             docs=docs,
             readability=readability,
             findings=findings,
+            stylometry=stylometry,
+            cohesion=cohesion,
             show_sections=args.sections,
             gate_failures=gate_failures,
         )
