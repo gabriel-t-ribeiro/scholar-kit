@@ -96,6 +96,18 @@ def _compute_flesch(asl: float, asw: float, lang: str) -> tuple[float, float]:
     return fre, fkgl
 
 
+def _compute_ari_coleman_liau(
+    characters: int, words: int, sentences: int
+) -> tuple[float, float]:
+    """Compute (ARI, Coleman-Liau) grade levels with zero-division guards."""
+    if words <= 0 or sentences <= 0:
+        return 0.0, 0.0
+    ch_per_word = characters / words
+    ari = 4.71 * ch_per_word + 0.5 * (words / sentences) - 21.43
+    coleman_liau = 5.88 * ch_per_word - 29.6 * (sentences / words) - 15.8
+    return ari, coleman_liau
+
+
 def _mask_non_terminal_periods(text: str) -> str:
     """Replace periods that do not end sentences with a sentinel of equal length."""
     chars = list(text)
@@ -177,6 +189,8 @@ def _stats_from_counts(
     sentences: int,
     syllables: int,
     lang: str,
+    characters: int = 0,
+    complex_words: int = 0,
 ) -> ReadabilityStats:
     if words == 0 or sentences == 0:
         return ReadabilityStats(
@@ -189,11 +203,16 @@ def _stats_from_counts(
             flesch_kincaid_grade=0.0,
             band_label="N/A",
             band_note="No readable prose found.",
+            characters=characters,
+            complex_words=complex_words,
+            ari=0.0,
+            coleman_liau=0.0,
         )
 
     asl = words / sentences
     asw = syllables / words
     fre, fkgl = _compute_flesch(asl, asw, lang)
+    ari, coleman_liau = _compute_ari_coleman_liau(characters, words, sentences)
     band_label, band_note = classify_reading_ease(fre)
 
     return ReadabilityStats(
@@ -206,6 +225,10 @@ def _stats_from_counts(
         flesch_kincaid_grade=round(fkgl, 2),
         band_label=band_label,
         band_note=band_note,
+        characters=characters,
+        complex_words=complex_words,
+        ari=round(ari, 2),
+        coleman_liau=round(coleman_liau, 2),
     )
 
 
@@ -340,9 +363,12 @@ def analyze_readability(
     if resolved_lang not in ("en", "pt"):
         raise ValueError(f"Unsupported language: {lang!r}. Expected 'en', 'pt', or 'auto'.")
 
+    complex_threshold = 4 if resolved_lang == "pt" else 3
     total_words = 0
     total_sentences = 0
     total_syllables = 0
+    total_characters = 0
+    total_complex_words = 0
     section_results: list[SectionReadability] = []
     hotspots: list[SentenceHotspot] = []
 
@@ -351,6 +377,8 @@ def analyze_readability(
             sec_words = 0
             sec_sentences = 0
             sec_syllables = 0
+            sec_characters = 0
+            sec_complex_words = 0
 
             for para_text, spans in paras:
                 for sent_offset, sent_text in split_sentences_with_spans(para_text):
@@ -358,11 +386,16 @@ def analyze_readability(
                     if not tokens:
                         continue
                     w_count = len(tokens)
-                    s_count = sum(count_syllables(tok, resolved_lang) for tok in tokens)
+                    syllable_counts = [count_syllables(tok, resolved_lang) for tok in tokens]
+                    s_count = sum(syllable_counts)
+                    ch_count = sum(sum(1 for ch in tok if ch.isalpha()) for tok in tokens)
+                    cx_count = sum(1 for sc in syllable_counts if sc >= complex_threshold)
 
                     sec_words += w_count
                     sec_sentences += 1
                     sec_syllables += s_count
+                    sec_characters += ch_count
+                    sec_complex_words += cx_count
 
                     if w_count >= 15:
                         asw = s_count / w_count
@@ -384,7 +417,12 @@ def analyze_readability(
 
             if sec_words > 0:
                 sec_stats = _stats_from_counts(
-                    sec_words, sec_sentences, sec_syllables, resolved_lang
+                    sec_words,
+                    sec_sentences,
+                    sec_syllables,
+                    resolved_lang,
+                    characters=sec_characters,
+                    complex_words=sec_complex_words,
                 )
                 section_results.append(
                     SectionReadability(
@@ -397,9 +435,16 @@ def analyze_readability(
                 total_words += sec_words
                 total_sentences += sec_sentences
                 total_syllables += sec_syllables
+                total_characters += sec_characters
+                total_complex_words += sec_complex_words
 
     overall = _stats_from_counts(
-        total_words, total_sentences, total_syllables, resolved_lang
+        total_words,
+        total_sentences,
+        total_syllables,
+        resolved_lang,
+        characters=total_characters,
+        complex_words=total_complex_words,
     )
     hotspots.sort(key=lambda h: (h.reading_ease, -h.words))
     limited_hotspots = hotspots[: max(0, top_sentences)]

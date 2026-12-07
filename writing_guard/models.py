@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 
 @dataclass(slots=True)
@@ -67,6 +67,10 @@ class ReadabilityStats:
     flesch_kincaid_grade: float
     band_label: str
     band_note: str
+    characters: int = 0
+    complex_words: int = 0
+    ari: float = 0.0
+    coleman_liau: float = 0.0
 
 
 @dataclass(slots=True)
@@ -103,3 +107,67 @@ class ReadabilityReport:
     overall: ReadabilityStats
     sections: list[SectionReadability]
     hardest_sentences: list[SentenceHotspot]
+
+
+@dataclass(slots=True)
+class StylometryStats:
+    """Aggregate stylometric and lexical diversity metrics."""
+
+    words: int
+    sentences: int
+    sentence_length_cv: float
+    word_freq_burstiness: float
+    lexical_density: float
+    shannon_entropy: float
+    ttr: float
+
+
+@dataclass(slots=True)
+class SectionStylometry:
+    """Stylometry metrics scoped to a single document section."""
+
+    file_path: str
+    section: str
+    line: int
+    stats: StylometryStats
+
+
+@dataclass(slots=True)
+class StylometryReport:
+    """Complete stylometry analysis report across a document."""
+
+    language: str
+    overall: StylometryStats
+    sections: list[SectionStylometry] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class CohesionStats:
+    """Aggregate discourse cohesion and connective usage metrics."""
+
+    paragraphs: int
+    adjacent_pairs: int
+    overlapping_pairs: int
+    adjacent_overlap_rate: float
+    connective_count: int
+    connectives_per_100_words: float
+    connective_sentence_pct: float
+
+
+@dataclass(slots=True)
+class SectionCohesion:
+    """Cohesion metrics scoped to a single document section."""
+
+    file_path: str
+    section: str
+    line: int
+    stats: CohesionStats
+
+
+@dataclass(slots=True)
+class CohesionReport:
+    """Complete discourse cohesion analysis report across a document."""
+
+    language: str
+    overall: CohesionStats
+    sections: list[SectionCohesion] = field(default_factory=list)

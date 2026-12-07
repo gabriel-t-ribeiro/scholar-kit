@@ -6,6 +6,7 @@ import pytest
 
 from writing_guard.models import LineRecord, ParsedDocument, SectionChunk
 from writing_guard.readability import (
+    _compute_ari_coleman_liau,
     analyze_readability,
     classify_reading_ease,
     split_sentences,
@@ -131,5 +132,138 @@ def test_empty_document_returns_zero_stats() -> None:
     report = analyze_readability([doc], lang="en")
     assert report.overall.words == 0
     assert report.overall.sentences == 0
+    assert report.overall.characters == 0
+    assert report.overall.complex_words == 0
+    assert report.overall.ari == 0.0
+    assert report.overall.coleman_liau == 0.0
     assert report.overall.band_label == "N/A"
     assert report.hardest_sentences == []
+    assert _compute_ari_coleman_liau(10, 0, 1) == (0.0, 0.0)
+    assert _compute_ari_coleman_liau(10, 5, 0) == (0.0, 0.0)
+
+
+def test_ari_and_coleman_liau_controlled_en_and_pt() -> None:
+    # EN: two sections so both per-section and overall calculations are verified.
+    sec1 = "Cat sat on mat."  # 4 words, 1 sentence, 11 alpha chars
+    sec2 = "Simple computer-based test."  # 3 words ("Simple", "computer-based", "test"), 1 sentence, 6+13+4=23 alpha chars
+    doc_en = ParsedDocument(
+        source_path="en_ari.txt",
+        files=["en_ari.txt"],
+        loc_label="line",
+        lines=[
+            LineRecord("en_ari.txt", 1, "line", "Sec1", sec1, sec1),
+            LineRecord("en_ari.txt", 2, "line", "Sec2", sec2, sec2),
+        ],
+        sections=[
+            SectionChunk("Sec1", "en_ari.txt", 1, sec1),
+            SectionChunk("Sec2", "en_ari.txt", 2, sec2),
+        ],
+        full_clean_text=f"{sec1}\n\n{sec2}",
+    )
+    en_report = analyze_readability([doc_en], lang="en")
+
+    # Section 1: CH=11, WO=4, SE=1
+    s1 = en_report.sections[0].stats
+    assert s1.characters == 11
+    assert s1.ari == pytest.approx(round(4.71 * (11 / 4) + 0.5 * (4 / 1) - 21.43, 2), abs=1e-2)
+    assert s1.coleman_liau == pytest.approx(
+        round(5.88 * (11 / 4) - 29.6 * (1 / 4) - 15.8, 2), abs=1e-2
+    )
+
+    # Section 2: CH=23 (hyphen excluded), WO=3, SE=1
+    s2 = en_report.sections[1].stats
+    assert s2.characters == 23
+    assert s2.ari == pytest.approx(round(4.71 * (23 / 3) + 0.5 * (3 / 1) - 21.43, 2), abs=1e-2)
+    assert s2.coleman_liau == pytest.approx(
+        round(5.88 * (23 / 3) - 29.6 * (1 / 3) - 15.8, 2), abs=1e-2
+    )
+
+    # Overall EN: CH=34, WO=7, SE=2
+    assert en_report.overall.characters == 34
+    assert en_report.overall.words == 7
+    assert en_report.overall.sentences == 2
+    assert en_report.overall.ari == pytest.approx(
+        round(4.71 * (34 / 7) + 0.5 * (7 / 2) - 21.43, 2), abs=1e-2
+    )
+    assert en_report.overall.coleman_liau == pytest.approx(
+        round(5.88 * (34 / 7) - 29.6 * (2 / 7) - 15.8, 2), abs=1e-2
+    )
+
+    # PT: controlled text with accented characters.
+    pt_sec1 = "O sol vem."  # 3 words, 1 sentence, 1+3+3 = 7 alpha chars
+    pt_sec2 = "O pão é bom."  # 4 words, 1 sentence, 1+3+1+3 = 8 alpha chars
+    doc_pt = ParsedDocument(
+        source_path="pt_ari.txt",
+        files=["pt_ari.txt"],
+        loc_label="line",
+        lines=[
+            LineRecord("pt_ari.txt", 1, "line", "Resumo", pt_sec1, pt_sec1),
+            LineRecord("pt_ari.txt", 2, "line", "Conclusao", pt_sec2, pt_sec2),
+        ],
+        sections=[
+            SectionChunk("Resumo", "pt_ari.txt", 1, pt_sec1),
+            SectionChunk("Conclusao", "pt_ari.txt", 2, pt_sec2),
+        ],
+        full_clean_text=f"{pt_sec1}\n\n{pt_sec2}",
+    )
+    pt_report = analyze_readability([doc_pt], lang="pt")
+
+    pt_s1 = pt_report.sections[0].stats
+    assert pt_s1.characters == 7
+    assert pt_s1.ari == pytest.approx(round(4.71 * (7 / 3) + 0.5 * (3 / 1) - 21.43, 2), abs=1e-2)
+    assert pt_s1.coleman_liau == pytest.approx(
+        round(5.88 * (7 / 3) - 29.6 * (1 / 3) - 15.8, 2), abs=1e-2
+    )
+
+    # Overall PT: CH=15, WO=7, SE=2
+    assert pt_report.overall.characters == 15
+    assert pt_report.overall.words == 7
+    assert pt_report.overall.sentences == 2
+    assert pt_report.overall.ari == pytest.approx(
+        round(4.71 * (15 / 7) + 0.5 * (7 / 2) - 21.43, 2), abs=1e-2
+    )
+    assert pt_report.overall.coleman_liau == pytest.approx(
+        round(5.88 * (15 / 7) - 29.6 * (2 / 7) - 15.8, 2), abs=1e-2
+    )
+
+
+def test_complex_words_language_threshold() -> None:
+    # EN (>= 3 syllables): cat(1), simple(2), banana(3), computer(3), algorithm(4) -> 3 complex words
+    en_text = "Cat simple banana computer algorithm."
+    en_doc = ParsedDocument(
+        source_path="en_cx.txt",
+        files=["en_cx.txt"],
+        loc_label="line",
+        lines=[LineRecord("en_cx.txt", 1, "line", "Intro", en_text, en_text)],
+        sections=[SectionChunk("Intro", "en_cx.txt", 1, en_text)],
+        full_clean_text=en_text,
+    )
+    en_report = analyze_readability([en_doc], lang="en")
+    assert en_report.overall.complex_words == 3
+    assert en_report.sections[0].stats.complex_words == 3
+
+    # PT (>= 4 syllables): sol(1), banana(3), sistema(3), modelo(3), algoritmo(4), temperatura(5) -> 2 complex words
+    pt_text = "Sol banana sistema modelo algoritmo temperatura."
+    pt_doc = ParsedDocument(
+        source_path="pt_cx.txt",
+        files=["pt_cx.txt"],
+        loc_label="line",
+        lines=[LineRecord("pt_cx.txt", 1, "line", "Intro", pt_text, pt_text)],
+        sections=[SectionChunk("Intro", "pt_cx.txt", 1, pt_text)],
+        full_clean_text=pt_text,
+    )
+    pt_report = analyze_readability([pt_doc], lang="pt")
+    assert pt_report.overall.complex_words == 2
+    assert pt_report.sections[0].stats.complex_words == 2
+
+    # Same 3-syllable word ("Banana.") is complex in EN (>=3) but not in PT (>=4).
+    shared_doc = ParsedDocument(
+        source_path="shared.txt",
+        files=["shared.txt"],
+        loc_label="line",
+        lines=[LineRecord("shared.txt", 1, "line", "Intro", "Banana.", "Banana.")],
+        sections=[SectionChunk("Intro", "shared.txt", 1, "Banana.")],
+        full_clean_text="Banana.",
+    )
+    assert analyze_readability([shared_doc], lang="en").overall.complex_words == 1
+    assert analyze_readability([shared_doc], lang="pt").overall.complex_words == 0
