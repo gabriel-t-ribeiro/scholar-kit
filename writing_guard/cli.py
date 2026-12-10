@@ -23,6 +23,7 @@ from .parser import parse_path
 from .pt_guard import add_to_whitelist, check_pt_document, load_whitelist
 from .readability import analyze_readability
 from .reporter import format_json_report, format_markdown_report, format_terminal_report
+from .skills_installer import build_install_skills_parser, run_install_skills_args
 from .style_adpe import check_adpe_style
 from .stylometry import analyze_stylometry
 
@@ -297,14 +298,16 @@ def _print_scholar_kit_help() -> None:
 Usage:
   scholar-kit check <target> [options]   Run readability, ADPE style, and pt-PT checks
   scholar-kit vault <command> [args]     Run Obsidian vault automation (uni_vault/uni.py)
+  scholar-kit install-skills [options]   Link/install shared agent skills globally
 
 Examples:
   scholar-kit check paper.tex --strict-impersonal --min-ease 35
   scholar-kit check report.md --lang pt --markdown --output report.md
   scholar-kit vault watch ppfm
   scholar-kit vault organize --dry-run
+  scholar-kit install-skills --force
 
-Run `scholar-kit check --help` or `scholar-kit vault --help` for subcommand details."""
+Run `scholar-kit check --help`, `scholar-kit vault --help`, or `scholar-kit install-skills --help` for details."""
     )
 
 
@@ -334,6 +337,11 @@ def scholar_kit_main(argv: list[str] | None = None) -> int:
             return 2
         res = subprocess.run([sys.executable, str(uni_py), *rest], check=False)
         return res.returncode
+
+    if subcmd == "install-skills":
+        parser = build_install_skills_parser(prog="scholar-kit install-skills")
+        parsed = parser.parse_args(rest)
+        return run_install_skills_args(parsed)
 
     print(f"Unknown subcommand: '{subcmd}'", file=sys.stderr)
     _print_scholar_kit_help()

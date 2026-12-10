@@ -38,6 +38,7 @@
 | :--- | :--- | :--- | :--- |
 | **`writing_guard/`** | `writecheck` / `scholar-kit check` | Bilingual (`en` & `pt`) readability analyzer, ADPE style linter, and 2M+-inflection `pt-PT` spellcheck/AI-ism guard | **0 mandatory** (pure Python stdlib); optional `pypdf` + `cmudict` |
 | **`uni_vault/`** | `scholar-kit vault` / `uni_vault/uni.py` | Real-time lecture watcher, Apple Silicon `mlx-whisper` transcription, slide extraction, vault hygiene, and Anki sync | Optional `[vault]` extra (macOS / Apple Silicon for local Whisper) |
+| **`.agents/skills/`** | `bibliography-formatter` | Cross-platform AI agent skill to verify & format bibliographies against local PDFs, web fallback, and citation standards | Optional `[pdf]` (`pypdf`) for batch local PDF indexing |
 
 ---
 
@@ -288,6 +289,7 @@ Unified hub usage:
 ```bash
 scholar-kit check <target> [options]    # Runs writing_guard
 scholar-kit vault <command> [args]      # Delegates to uni_vault/uni.py
+scholar-kit install-skills [options]    # Links shared AI agent skills globally
 ```
 
 ---
@@ -331,6 +333,16 @@ scholar-kit/
 │   ├── README.md                  # Vault script reference
 │   ├── uni.py                     # Unified vault CLI hub
 │   └── ...                        # watcher, transcribe, organise_media, vault_tidy, anki_inject
+├── .agents/                       # Shared cross-platform AI agent skills & auto-trigger rules
+│   ├── rules/bibliography-formatter.md
+│   └── skills/bibliography-formatter/
+│       ├── SKILL.md               # Bibliography verification & citation-standard workflow
+│       ├── README.md              # Cross-platform setup (`scholar-kit install-skills`)
+│       ├── references/citation-standards.md
+│       └── scripts/
+│           ├── inspect_pdfs.py    # Local PDF scanner (smart 2->5 page scan + fallback)
+│           ├── bib_audit.py       # .bib parser, linter, .tex checker & PDF matcher
+│           └── web_lookup.py      # CrossRef & OpenAlex API lookup fallback
 └── tests/                         # Unit, fixture, and CLI integration test suite (107 tests)
     └── fixtures/                  # EN & PT .md, .tex (with \input), and .docx samples
 ```
