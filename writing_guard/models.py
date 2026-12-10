@@ -15,6 +15,7 @@ class LineRecord:
     section: str
     raw_text: str
     clean_text: str
+    is_list_item: bool = False
 
 
 @dataclass(slots=True)
@@ -171,3 +172,22 @@ class CohesionReport:
     language: str
     overall: CohesionStats
     sections: list[SectionCohesion] = field(default_factory=list)
+
+
+@dataclass(slots=True)
+class ProseRate:
+    """Frequency of one prose feature beside its range in published papers."""
+
+    name: str
+    count: int
+    per_1000_words: float
+    paper_min: float
+    paper_max: float
+
+
+@dataclass(slots=True)
+class ProseProfile:
+    """Informational prose counts; carries no score or target."""
+
+    words: int
+    rates: list[ProseRate] = field(default_factory=list)

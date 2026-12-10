@@ -14,9 +14,11 @@ from .models import (
     CohesionReport,
     Finding,
     ParsedDocument,
+    ProseProfile,
     ReadabilityReport,
     StylometryReport,
 )
+from .narrative import NARRATIVE_HINT_RULES, build_prose_profile, check_narrative
 from .parser import parse_path
 from .pt_guard import add_to_whitelist, check_pt_document, load_whitelist
 from .readability import analyze_readability
@@ -116,7 +118,7 @@ def build_check_parser(prog: str = "writecheck") -> argparse.ArgumentParser:
         "--fail-on-issues",
         action="store_true",
         default=False,
-        help="Exit non-zero if any style or spelling findings are reported.",
+        help="Exit non-zero if any style or spelling findings are reported (narrative hints never count).",
     )
     parser.add_argument(
         "--whitelist-add",
@@ -154,8 +156,9 @@ def _evaluate_gates(
                 f"Flesch-Kincaid Grade {readability.overall.flesch_kincaid_grade:.1f} "
                 f"exceeds --max-grade {max_grade:.1f}"
             )
-    if fail_on_issues and findings:
-        failures.append(f"{len(findings)} style/spelling finding(s) reported (--fail-on-issues)")
+    blocking = [f for f in findings if f.rule_id not in NARRATIVE_HINT_RULES]
+    if fail_on_issues and blocking:
+        failures.append(f"{len(blocking)} style/spelling finding(s) reported (--fail-on-issues)")
     return failures
 
 
@@ -190,6 +193,7 @@ def run_check_args(args: argparse.Namespace) -> int:
     readability: ReadabilityReport | None = None
     stylometry: StylometryReport | None = None
     cohesion: CohesionReport | None = None
+    prose_profile: ProseProfile | None = None
     if args.mode in ("all", "readability"):
         readability = analyze_readability(
             docs,
@@ -198,6 +202,7 @@ def run_check_args(args: argparse.Namespace) -> int:
         )
         stylometry = analyze_stylometry(docs, lang=resolved_lang)
         cohesion = analyze_cohesion(docs, lang=resolved_lang)
+        prose_profile = build_prose_profile(docs, lang=resolved_lang, cohesion=cohesion)
 
     findings: list[Finding] = []
     if args.mode in ("all", "style"):
@@ -209,6 +214,7 @@ def run_check_args(args: argparse.Namespace) -> int:
                 whitelist=whitelist,
             )
         )
+        findings.extend(check_narrative(docs, lang=resolved_lang))
     if args.mode in ("all", "spelling") and resolved_lang == "pt":
         findings.extend(check_pt_document(docs))
 
@@ -230,6 +236,7 @@ def run_check_args(args: argparse.Namespace) -> int:
             findings=findings,
             stylometry=stylometry,
             cohesion=cohesion,
+            prose_profile=prose_profile,
             show_sections=args.sections,
             gate_failures=gate_failures,
         )
@@ -243,6 +250,7 @@ def run_check_args(args: argparse.Namespace) -> int:
             findings=findings,
             stylometry=stylometry,
             cohesion=cohesion,
+            prose_profile=prose_profile,
             show_sections=args.sections,
             gate_failures=gate_failures,
         )
@@ -256,6 +264,7 @@ def run_check_args(args: argparse.Namespace) -> int:
             findings=findings,
             stylometry=stylometry,
             cohesion=cohesion,
+            prose_profile=prose_profile,
             show_sections=args.sections,
             gate_failures=gate_failures,
         )
