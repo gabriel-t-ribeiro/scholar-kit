@@ -154,7 +154,7 @@ def test_cli_terminal_and_markdown_extended_metrics_and_mode_isolation(capsys):
     assert "ARI:" in term_en
     assert "Coleman-Liau:" in term_en
     assert "Complex Words (>=3 syl):" in term_en
-    assert "-> Target ASL:" in term_en
+    assert "-> Guide ASL:" in term_en
     assert "Stylometry & Rhythm" in term_en
     assert "Sentence Length CV:" in term_en
     assert "Referential Cohesion" in term_en

@@ -326,7 +326,7 @@ def check_adpe_style(
                             loc=rec.loc,
                             loc_label=rec.loc_label,
                             excerpt=_truncate(sent),
-                            suggestion="Split into two or more concise sentences (target <= 30 words).",
+                            suggestion="Split into two or more concise sentences (guide: about 30 words).",
                             explanation=f"Sentence has {n_words} words (exceeds 50-word ADPE maximum threshold).",
                         )
                     )
@@ -340,7 +340,7 @@ def check_adpe_style(
                             loc=rec.loc,
                             loc_label=rec.loc_label,
                             excerpt=_truncate(sent),
-                            suggestion="Consider splitting or tightening phrasing (target <= 30 words).",
+                            suggestion="Keep it if it is clear on first read; otherwise split or tighten it (guide: about 30 words).",
                             explanation=f"Sentence has {n_words} words (exceeds 35-word ADPE readability threshold).",
                         )
                     )
@@ -358,7 +358,7 @@ def check_adpe_style(
                                 loc=rec.loc,
                                 loc_label=rec.loc_label,
                                 excerpt=_truncate(sent, 80),
-                                suggestion="Replace with 'Furthermore,', 'However,', or 'Therefore,' or join with the previous clause.",
+                                suggestion="Join it with the previous sentence, or drop the conjunction if the link is already clear. Use 'However,' or 'Therefore,' only for a real contrast or consequence.",
                                 explanation=f"Formal academic English avoids starting sentences with informal '{conj}'.",
                             )
                         )

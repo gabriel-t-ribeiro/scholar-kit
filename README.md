@@ -157,6 +157,19 @@ Beyond global averages, `writing_guard` reports:
 | `EN_WEAK_START_CONJ` | `en` | `LOW` | Sentences starting with informal coordinating conjunctions (`And `, `But `, `So `) |
 | `FIRST_PERSON_CHECK` | `en`, `pt` | `LOW` | First-person pronouns (`I`, `we`, `our`, `eu`, `nós`, `nosso`) outside Intro/Conclusions (opt-in via `--strict-impersonal`) |
 
+#### Narrative Hints & Prose Profile (`narrative.py`)
+
+These apply to running text in both languages. They are always `LOW`, are a matter of judgement, and never fail `--fail-on-issues`.
+
+| Rule ID | What It Points Out |
+| :--- | :--- |
+| `PROSE_LIST` | A list in body text (one hint per list). Keep it only if separating the items clearly helps the reader |
+| `PROSE_SEMICOLON` | A semicolon outside citations, where the link between two ideas could be written in words |
+| `PROSE_DASH` | A dash used as punctuation (not hyphens inside words or numeric ranges; skipped for PDFs) |
+| `PARAGRAPH_LINK` | A paragraph that shares no key word with the end of the previous one (may be wrong when the link is by meaning; skipped for PDFs) |
+
+The **Prose Profile** shows semicolons, list items and sentence-initial connectors per 1000 words beside the range in five published papers. It is information only, with no score or target.
+
 #### European Portuguese (`pt-PT`) Style & Spelling Guards (`style_adpe.py` + `pt_guard.py`)
 
 | Rule ID | Severity | What It Catches & Examples |
@@ -267,7 +280,7 @@ Both `writecheck` and `scholar-kit check` share the exact same options:
 | `--output PATH` | stdout | Write the report to a file |
 | `--min-ease FLOAT` | `None` | Exit with code `1` if overall Flesch Reading Ease is below threshold |
 | `--max-grade FLOAT` | `None` | Exit with code `1` if overall Flesch–Kincaid Grade Level exceeds threshold |
-| `--fail-on-issues` | `False` | Exit with code `1` if any style or spelling findings are present |
+| `--fail-on-issues` | `False` | Exit with code `1` if any style or spelling findings are present (narrative hints never count) |
 | `--whitelist-add WORD` | — | Append a domain term or acronym to `writing_guard/whitelist.txt` |
 
 Unified hub usage:

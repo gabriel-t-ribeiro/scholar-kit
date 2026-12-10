@@ -11,6 +11,7 @@ from .models import (
     CohesionStats,
     Finding,
     ParsedDocument,
+    ProseProfile,
     ReadabilityReport,
     ReadabilityStats,
     StylometryReport,
@@ -70,6 +71,7 @@ def build_report_payload(
     findings: list[Finding],
     stylometry: StylometryReport | None = None,
     cohesion: CohesionReport | None = None,
+    prose_profile: ProseProfile | None = None,
     show_sections: bool = True,
     gate_failures: list[str] | None = None,
 ) -> dict[str, Any]:
@@ -95,6 +97,7 @@ def build_report_payload(
         "readability": readability_dict,
         "stylometry": stylometry_dict,
         "cohesion": cohesion_dict,
+        "prose_profile": asdict(prose_profile) if prose_profile is not None else None,
         "findings": [asdict(f) for f in ordered_findings],
         "summary": {
             "total_findings": len(ordered_findings),
@@ -115,6 +118,7 @@ def format_json_report(
     findings: list[Finding],
     stylometry: StylometryReport | None = None,
     cohesion: CohesionReport | None = None,
+    prose_profile: ProseProfile | None = None,
     show_sections: bool = True,
     gate_failures: list[str] | None = None,
 ) -> str:
@@ -128,6 +132,7 @@ def format_json_report(
         findings=findings,
         stylometry=stylometry,
         cohesion=cohesion,
+        prose_profile=prose_profile,
         show_sections=show_sections,
         gate_failures=gate_failures,
     )
@@ -136,7 +141,7 @@ def format_json_report(
 
 def _readability_hints(ov: ReadabilityStats) -> list[str]:
     """Return concise reference-range hints for ASL, FRE, and FKGL."""
-    asl_note = "OK" if ov.avg_words_per_sentence <= 30.0 else "high (split long sentences)"
+    asl_note = "OK" if ov.avg_words_per_sentence <= 30.0 else "long on average (check each is clear on first read)"
     if 25.0 <= ov.flesch_reading_ease <= 45.0:
         fre_note = "in engineering range"
     elif ov.flesch_reading_ease < 25.0:
@@ -152,7 +157,7 @@ def _readability_hints(ov: ReadabilityStats) -> list[str]:
         fkgl_note = "below typical MSc/paper range"
 
     return [
-        f"    -> Target ASL: <= 30.0 words/sent (flags > 35.0) [{asl_note}]",
+        f"    -> Guide ASL: about 30.0 words/sent (flags > 35.0) [{asl_note}]",
         f"    -> Scale FRE: 0-100 (higher = easier; engineering target: 25-45, < 30 feels dense) [{fre_note}]",
         f"    -> Target FKGL: 12-15 US grade (MSc/paper sweet spot; 16+ = overly long sentences) [{fkgl_note}]",
     ]
@@ -201,6 +206,13 @@ def _cohesion_hints(co: CohesionStats) -> list[str]:
     ]
 
 
+_PROSE_RATE_LABELS = {
+    "semicolons": "Semicolons",
+    "list_items": "List items",
+    "connectors": "Sentences opening with a connector",
+}
+
+
 def format_terminal_report(
     *,
     target: str,
@@ -211,6 +223,7 @@ def format_terminal_report(
     findings: list[Finding],
     stylometry: StylometryReport | None = None,
     cohesion: CohesionReport | None = None,
+    prose_profile: ProseProfile | None = None,
     show_sections: bool = True,
     gate_failures: list[str] | None = None,
 ) -> str:
@@ -313,6 +326,15 @@ def format_terminal_report(
         )
         lines.extend(_cohesion_hints(co))
 
+    if prose_profile is not None:
+        lines.append("")
+        lines.append("Prose Profile per 1000 words (information only, no target)")
+        for rate in prose_profile.rates:
+            lines.append(
+                f"  {_PROSE_RATE_LABELS[rate.name]}: {rate.per_1000_words:.1f}  |  "
+                f"published papers: {rate.paper_min:.1f}-{rate.paper_max:.1f}"
+            )
+
     if mode in ("all", "style", "spelling"):
         ordered = _sorted_findings(findings)
         counts = _severity_counts(ordered)
@@ -350,6 +372,7 @@ def format_markdown_report(
     findings: list[Finding],
     stylometry: StylometryReport | None = None,
     cohesion: CohesionReport | None = None,
+    prose_profile: ProseProfile | None = None,
     show_sections: bool = True,
     gate_failures: list[str] | None = None,
 ) -> str:
@@ -459,6 +482,22 @@ def format_markdown_report(
                 f"| Sentences Starting with Connective | {co.connective_sentence_pct:.1f}% |",
             ]
         )
+
+    if prose_profile is not None:
+        lines.extend(
+            [
+                "",
+                "## Prose Profile (information only)",
+                "",
+                "| Per 1000 words | This document | Published papers |",
+                "| :--- | ---: | ---: |",
+            ]
+        )
+        for rate in prose_profile.rates:
+            lines.append(
+                f"| {_PROSE_RATE_LABELS[rate.name]} | {rate.per_1000_words:.1f} | "
+                f"{rate.paper_min:.1f}-{rate.paper_max:.1f} |"
+            )
 
     if mode in ("all", "style", "spelling"):
         ordered = _sorted_findings(findings)

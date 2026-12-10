@@ -1025,6 +1025,16 @@ def _docx_paragraph_text(p_elem: ET.Element) -> str:
     return "".join(parts)
 
 
+def _docx_is_list_item(p_elem: ET.Element, style: str) -> bool:
+    """Return True for a numbered or bulleted paragraph that is not a heading."""
+    if style.startswith(("heading", "título", "titulo")):
+        return False
+    if style.startswith(("listbullet", "listnumber")):
+        return True
+    num_id = p_elem.find(f"{{{_W_NS}}}pPr/{{{_W_NS}}}numPr/{{{_W_NS}}}numId")
+    return num_id is not None and num_id.attrib.get(f"{{{_W_NS}}}val") != "0"
+
+
 def _docx_paragraph_style(p_elem: ET.Element) -> str:
     ppr = p_elem.find(f"{{{_W_NS}}}pPr")
     if ppr is None:
@@ -1085,6 +1095,7 @@ def _parse_docx_file(file_path: str, include_references: bool) -> ParsedDocument
                 section=current_section,
                 raw_text=raw_text,
                 clean_text=clean_text,
+                is_list_item=_docx_is_list_item(p_elem, style),
             )
         )
 
