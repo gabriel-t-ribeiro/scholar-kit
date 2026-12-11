@@ -360,9 +360,6 @@ Run the full test and lint suite locally:
 
 GitHub Actions (`.github/workflows/ci.yml`) validates every push and pull request across Python **3.11** and **3.12**, testing both the **zero-dependency** English syllabifier fallback (`without cmudict`) and exact **`cmudict`** lookup (`with cmudict`).
 
-> [!NOTE]
-> **Dictionary Licensing Note:** `writing_guard/dictionaries/pt_PT.{aff,dic}` and `pt_BR.dic` come from open-source Natura/LibreOffice Hunspell dictionaries, while `porto_editora_lemmas.txt` is a local headword list retained for personal `pt-PT` coverage. Before making a private fork public, remove or `.gitignore` `porto_editora_lemmas.txt` and rebuild the cache from Hunspell alone if strictly open-licensed assets are required.
-
 ---
 
 ## License

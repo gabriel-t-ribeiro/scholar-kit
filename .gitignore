@@ -14,6 +14,7 @@ uni_vault/vault
 
 # Large or copyrighted reference material (kept locally / in Google Drive)
 writing_guard/**/*.pdf
+writing_guard/dictionaries/porto_editora_lemmas.txt
 uni_vault/rename_undo.json
 uni_vault/rename_map.csv
 
