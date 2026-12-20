@@ -227,6 +227,19 @@ def test_is_pdf_non_prose_line_filters_toc_tables_and_axes() -> None:
         )
         is False
     )
+    assert _is_pdf_non_prose_line("peak-tariff hours [2], [9].") is False
+    assert (
+        _is_pdf_non_prose_line(
+            "Day-Ahead Schedule. [19] proposed a column-generation Mixed-Integer Linear Programming (MILP)"
+        )
+        is False
+    )
+    assert (
+        _is_pdf_non_prose_line(
+            "tracking (Equation (2.3)) with tariff-aware Day-Ahead Schedules."
+        )
+        is False
+    )
 
 
 def test_parse_pdf_skips_toc_and_table_lines(

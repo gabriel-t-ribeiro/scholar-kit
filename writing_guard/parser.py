@@ -904,7 +904,9 @@ _PDF_TOC_HEADING_RE = re.compile(
     re.IGNORECASE,
 )
 _PDF_DOT_LEADER_RE = re.compile(r"(?:\.\s*){4,}|…{2,}|_{4,}")
-_PDF_ALPHA_WORD_RE = re.compile(r"^[A-Za-zÀ-ÿ]{2,}[.,;:!?()\"'’”]*$")
+_PDF_ALPHA_WORD_RE = re.compile(
+    r"^[(\"'“‘]*[A-Za-zÀ-ÿ]+(?:[-–][A-Za-zÀ-ÿ]+)*[.,;:!?()\"'’”]*$"
+)
 
 
 def _is_pdf_non_prose_line(stripped: str) -> bool:
@@ -914,8 +916,15 @@ def _is_pdf_non_prose_line(stripped: str) -> bool:
         return True
     if stripped.count("|") >= 2:
         return True
-    tokens = stripped.split()
-    alpha_tokens = sum(1 for tok in tokens if _PDF_ALPHA_WORD_RE.match(tok))
+    no_cites = re.sub(r"\[\s*\d+(?:\s*[-–,;]\s*\d+)*\s*\]", " ", stripped)
+    tokens = no_cites.split()
+    if not tokens:
+        return True
+    alpha_tokens = sum(
+        1
+        for tok in tokens
+        if _PDF_ALPHA_WORD_RE.match(tok) and sum(c.isalpha() for c in tok) >= 2
+    )
     if len(tokens) <= 2 and alpha_tokens == 0:
         return True
     if len(tokens) >= 3 and (alpha_tokens / len(tokens)) < 0.45:
@@ -1007,7 +1016,7 @@ def _parse_pdf_file(file_path: str, include_references: bool) -> ParsedDocument:
                 )
                 continue
 
-            if _is_pdf_non_prose_line(stripped):
+            if _PDF_DOT_LEADER_RE.search(stripped):
                 lines.append(
                     LineRecord(
                         file=abs_path,
@@ -1039,7 +1048,7 @@ def _parse_pdf_file(file_path: str, include_references: bool) -> ParsedDocument:
                 )
                 continue
 
-            if in_toc_block:
+            if in_toc_block or _is_pdf_non_prose_line(stripped):
                 lines.append(
                     LineRecord(
                         file=abs_path,
