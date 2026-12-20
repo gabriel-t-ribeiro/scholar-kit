@@ -201,3 +201,75 @@ def test_tex_linebreak_spacing_and_figure_placement(tmp_path):
     assert "htbp" not in doc.full_clean_text
     assert "5 mm" in doc.full_clean_text
 
+
+def test_is_pdf_non_prose_line_filters_toc_tables_and_axes() -> None:
+    from writing_guard.parser import _is_pdf_non_prose_line
+
+    # Non-prose lines that should be dropped
+    assert _is_pdf_non_prose_line("") is True
+    assert _is_pdf_non_prose_line("1. Introduction . . . . . . . . . . . . 1") is True
+    assert _is_pdf_non_prose_line("Figure 2: Velocity field ........ 12") is True
+    assert _is_pdf_non_prose_line("0 20 40 60 80 100") is True
+    assert _is_pdf_non_prose_line("0.25 1.50 2.75 4.00 MPa") is True
+    assert _is_pdf_non_prose_line("a | b | c | d") is True
+    assert _is_pdf_non_prose_line("12.4 %") is True
+
+    # Real prose lines that must be kept
+    assert (
+        _is_pdf_non_prose_line(
+            "The pressure drop increases nonlinearly with the volumetric flow rate."
+        )
+        is False
+    )
+    assert (
+        _is_pdf_non_prose_line(
+            "We tested 12 specimens at 25 °C across three loading rates."
+        )
+        is False
+    )
+
+
+def test_parse_pdf_skips_toc_and_table_lines(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import types
+
+    import writing_guard.parser as parser_mod
+
+    sample_text = (
+        "Contents\n"
+        "1. Introduction 1\n"
+        "2. Methodology 3\n"
+        "1. Introduction\n"
+        "The pressure drop increases with flow rate.\n"
+        "0 10 20 30 40 50\n"
+        "0.15 0.30 0.45 0.60 MPa\n"
+        "2. Methodology . . . . . . . . 3\n"
+        "Each sample was heated in a furnace.\n"
+    )
+
+    class _FakePage:
+        def extract_text(self) -> str:
+            return sample_text
+
+    class _FakeReader:
+        def __init__(self, _path: str) -> None:
+            self.pages = [_FakePage()]
+
+    monkeypatch.setattr(
+        parser_mod, "pypdf", types.SimpleNamespace(PdfReader=_FakeReader)
+    )
+
+    pdf_file = tmp_path / "sample.pdf"
+    pdf_file.write_bytes(b"%PDF-1.4\n")
+    docs = parse_path(str(pdf_file))
+    assert len(docs) == 1
+    text = docs[0].full_clean_text
+    assert "The pressure drop increases with flow rate." in text
+    assert "Each sample was heated in a furnace." in text
+    assert "Contents" not in text
+    assert "0 10 20 30 40 50" not in text
+    assert "0.15 0.30 0.45 0.60 MPa" not in text
+    assert ". . . ." not in text
+
+

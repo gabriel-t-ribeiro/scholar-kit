@@ -894,6 +894,33 @@ _PDF_HEADING_RE = re.compile(
     r"Abstract|Resumo|Introduction|Introdução|Methodology|Metodologia|"
     r"Results|Resultados|Discussion|Discussão|Conclusion|Conclusions|Conclusão|Conclusões)\s*$"
 )
+_PDF_TOC_HEADING_RE = re.compile(
+    r"^\s*(?:Table\s+of\s+Contents|Contents|Índice|"
+    r"List\s+of\s+Figures|Lista\s+de\s+Figuras|"
+    r"List\s+of\s+Tables|Lista\s+de\s+Tabelas|"
+    r"List\s+of\s+(?:Acronyms|Abbreviations|Symbols)|"
+    r"Lista\s+de\s+(?:Abreviaturas|Siglas|Símbolos)|"
+    r"Nomenclature|Nomenclatura)\s*$",
+    re.IGNORECASE,
+)
+_PDF_DOT_LEADER_RE = re.compile(r"(?:\.\s*){4,}|…{2,}|_{4,}")
+_PDF_ALPHA_WORD_RE = re.compile(r"^[A-Za-zÀ-ÿ]{2,}[.,;:!?()\"'’”]*$")
+
+
+def _is_pdf_non_prose_line(stripped: str) -> bool:
+    if not stripped:
+        return True
+    if _PDF_DOT_LEADER_RE.search(stripped):
+        return True
+    if stripped.count("|") >= 2:
+        return True
+    tokens = stripped.split()
+    alpha_tokens = sum(1 for tok in tokens if _PDF_ALPHA_WORD_RE.match(tok))
+    if len(tokens) <= 2 and alpha_tokens == 0:
+        return True
+    if len(tokens) >= 3 and (alpha_tokens / len(tokens)) < 0.45:
+        return True
+    return False
 
 
 def _parse_pdf_file(file_path: str, include_references: bool) -> ParsedDocument:
@@ -910,6 +937,7 @@ def _parse_pdf_file(file_path: str, include_references: bool) -> ParsedDocument:
     section_starts: list[tuple[str, str, int, int]] = []
     current_section = "Document"
     truncated_at_refs = False
+    in_toc_block = False
 
     for page_num, page in enumerate(reader.pages, start=1):
         raw_page = page.extract_text() or ""
@@ -965,12 +993,53 @@ def _parse_pdf_file(file_path: str, include_references: bool) -> ParsedDocument:
                 )
                 continue
 
+            if _PDF_TOC_HEADING_RE.match(stripped):
+                in_toc_block = True
+                lines.append(
+                    LineRecord(
+                        file=abs_path,
+                        loc=page_num,
+                        loc_label="page",
+                        section=current_section,
+                        raw_text=raw_no_nl,
+                        clean_text="",
+                    )
+                )
+                continue
+
+            if _is_pdf_non_prose_line(stripped):
+                lines.append(
+                    LineRecord(
+                        file=abs_path,
+                        loc=page_num,
+                        loc_label="page",
+                        section=current_section,
+                        raw_text=raw_no_nl,
+                        clean_text="",
+                    )
+                )
+                continue
+
             if (
                 _PDF_HEADING_RE.match(stripped)
                 and not stripped.endswith((".", ",", ";", ":"))
             ):
+                in_toc_block = False
                 current_section = _normalize_ws(stripped)
                 section_starts.append((current_section, abs_path, page_num, len(lines)))
+                lines.append(
+                    LineRecord(
+                        file=abs_path,
+                        loc=page_num,
+                        loc_label="page",
+                        section=current_section,
+                        raw_text=raw_no_nl,
+                        clean_text="",
+                    )
+                )
+                continue
+
+            if in_toc_block:
                 lines.append(
                     LineRecord(
                         file=abs_path,
