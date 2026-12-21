@@ -962,6 +962,14 @@
     "operadas": {
       "suggestion": "acionadas, manobradas, comandadas, executadas, utilizadas",
       "explanation": "Plural feminino de operado (calque do inglês 'operated'). Em pt-PT formal e técnico prefira 'acionadas', 'manobradas', 'comandadas' ou 'utilizadas'."
+    },
+    "capilaridade": {
+      "suggestion": "rede, acesso à rede, cobertura da rede, capilaridade (apenas em física de fluidos)",
+      "explanation": "Fora da física de fluidos, 'capilaridade' é um decalque/estilo típico de IA e pouco natural em pt-PT para transportes ou cobertura territorial. Prefira 'rede' ou 'cobertura da rede'."
+    },
+    "capilaridades": {
+      "suggestion": "redes, coberturas de rede",
+      "explanation": "Plural de capilaridade fora do sentido físico. Prefira 'redes' ou 'coberturas de rede'."
     }
   }
 }
