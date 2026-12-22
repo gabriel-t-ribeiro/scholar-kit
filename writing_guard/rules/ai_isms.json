@@ -983,6 +983,14 @@
     "consistentemente": {
       "suggestion": "repetidamente, constantemente, sistematicamente, de forma coerente",
       "explanation": "Advérbio usado por IA como decalque de 'consistently'. Em pt-PT prefira 'repetidamente', 'constantemente' ou 'sistematicamente'."
+    },
+    "refinamento": {
+      "suggestion": "aumento da resolução, melhoria da malha, ajuste, detalhe adicional",
+      "explanation": "Substantivo frequentemente usado em traduções do inglês 'refinement'. Em pt-PT técnico e mais direto, prefira 'aumento da resolução', 'ajuste' ou 'melhoria da malha'."
+    },
+    "refinamentos": {
+      "suggestion": "aumentos de resolução, melhorias da malha, ajustes",
+      "explanation": "Plural de refinamento. Prefira 'aumentos de resolução', 'melhorias da malha' ou 'ajustes'."
     }
   }
 }
