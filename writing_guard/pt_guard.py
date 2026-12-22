@@ -252,6 +252,7 @@ def check_pt_document(
     ai_isms: dict[str, Any] = ai_isms_data.get("terms", {})
     gerund_cfg: dict[str, Any] = ai_isms_data.get("gerundio_rule", {})
     gerund_enabled: bool = gerund_cfg.get("enabled", True)
+    gerund_severity: str = gerund_cfg.get("severity", "HIGH")
     gerund_exceptions = {w.lower() for w in gerund_cfg.get("accepted_exceptions", [])}
     gerund_explanation: str = gerund_cfg.get(
         "explanation",
@@ -408,12 +409,12 @@ def check_pt_document(
                                 Finding(
                                     rule_id="PT_GERUNDIO",
                                     category="AI-ISM / Calque",
-                                    severity="MEDIUM",
+                                    severity=gerund_severity,
                                     file=file,
                                     loc=loc,
                                     loc_label=loc_label,
                                     excerpt=w_clean,
-                                    suggestion=f"Evitar gerúndio: 'a {gerund_inf}', 'ao {gerund_inf}', 'para {gerund_inf}' ou 'que + {gerund_inf}'",
+                                    suggestion=f"Evitar gerúndio: reescrever com oração relativa/finita (ex.: 'que/o que + {gerund_inf}' conjugado) ou 'a/ao/para {gerund_inf}'",
                                     explanation=gerund_explanation,
                                 )
                             )

@@ -80,10 +80,12 @@ def test_gerund_detection_preserves_uncommitted_rule(tmp_path):
         (1, "O mestrando está analisando os dados e desenvolvendo-se bem."),
     ])
     findings = check_pt_document([doc], whitelist_path=str(wl))
-    gerunds = [f.excerpt.lower() for f in findings if f.rule_id == "PT_GERUNDIO"]
+    gerund_findings = [f for f in findings if f.rule_id == "PT_GERUNDIO"]
+    gerunds = [f.excerpt.lower() for f in gerund_findings]
     assert "analisando" in gerunds
     assert "desenvolvendo-se" in gerunds
     assert "mestrando" not in gerunds
+    assert all(f.severity == "HIGH" for f in gerund_findings)
 
 
 def test_same_sentence_verb_stem_repetition(tmp_path):
